@@ -196,8 +196,6 @@ def _launch_setup(context, *args, **kwargs):
         raise RuntimeError("reference debe ser 'twist' o 'ackermann', no '%s'" % reference)
     if reference == 'ackermann' and control != 'ros2_control':
         raise RuntimeError("reference:=ackermann necesita control:=ros2_control")
-    # La odometria y su TF los da bicycle_steering_controller; si no esta en la cadena, los republica el adaptador
-    controller_odom = control == 'ros2_control' and reference == 'twist'
     out_dir = tempfile.mkdtemp(prefix='caddy_ai2_mvsim_')
     ctrl_yaml = os.path.join(out_dir, 'ros2_control_controllers.yaml')
 
@@ -217,7 +215,10 @@ def _launch_setup(context, *args, **kwargs):
     )
     params.pop('sensors', None)
     with open(os.path.join(pkg, 'config', 'mvsim_vehicle.yaml')) as f:
-        veh = yaml.safe_load(f)['ros2_control']
+        veh_cfg = yaml.safe_load(f)
+    veh, steer_limit = veh_cfg['ros2_control'], veh_cfg['max_steering_angle']
+    if control == 'builtin':   # sin controladores que limiten la direccion: lo hace MVSim
+        params['max_steer_deg'] = round(math.degrees(steer_limit), 3)
     params.update(control=control, steering_mode=steering_mode, controllers_yaml=ctrl_yaml, wheel_kp=veh['wheel_pid']['kp'],
                   wheel_ki=veh['wheel_pid']['ki'], wheel_max_torque=veh['wheel_pid']['max_torque'],
                   max_steer_rate_deg=veh['max_steer_rate_deg'])
@@ -227,7 +228,8 @@ def _launch_setup(context, *args, **kwargs):
                            keep_trailing_newline=True)
         with open(ctrl_yaml, 'w') as f:
             f.write(cenv.get_template('ros2_control_controllers.yaml.j2').render(
-                steering_mode=steering_mode, max_velocity=veh['max_velocity'], **rp))
+                steering_mode=steering_mode, max_velocity=veh['max_velocity'],
+                max_steering_angle=steer_limit, **rp))
     sensors = _sensors(rp, cfg)
 
     world = dict(
@@ -290,11 +292,8 @@ def _launch_setup(context, *args, **kwargs):
             Node(package='caddy_ai2_ros2_mvsim_simulation', executable='gazebo_compat_adapter.py',
                  name='gazebo_compat_adapter', output='screen',
                  parameters=[{'namespace': NS, 'prefix': '', 'frame_aliases': aliases,
-                              # con ros2_control, el mando (y con reference:=twist la odometria y su TF) son los del
-                              # propio controlador
-                              'republish_odom': not controller_odom,
-                              # MVSim no publica odom con ros2_control: con reference:=ackermann, la verdad de terreno
-                              'odom_topic': 'odom' if control != 'ros2_control' else 'ground_truth/odometry',
+                              # con ros2_control, la odometria, su TF y el mando son los del propio controlador
+                              'republish_odom': control != 'ros2_control',
                               'convert_cmd': control != 'ros2_control'}]),
         ]
 
@@ -310,7 +309,10 @@ def _launch_setup(context, *args, **kwargs):
         s_jsb = spawner('joint_state_broadcaster')
         s_st = spawner('bicycle_to_ackermann_steering_adapter')
         s_tr = spawner('bicycle_to_ackermann_traction_adapter')
-        s_sv = spawner('steering_velocity_controller')
+        # Con reference:=ackermann la odometria la da este controlador, en los mismos topics que bicycle_steering_controller
+        s_sv = spawner('steering_velocity_controller', ros_args=None if reference == 'twist' else
+                       '-r /{0}/steering_velocity_controller/odometry:=/{0}/bicycle_steering_controller/odometry '
+                       '-r /{0}/steering_velocity_controller/tf_odometry:=/tf'.format(NS))
         # El TF de odometria (odom -> base_footprint) del bicycle_steering_controller va a /tf, como en Gazebo (alli lo hace
         # el plugin de ros2_control). Los controladores lo publican en ~/tf_odometry: el remapeo se le da al controlador
         # (en Jazzy, --controller-ros-args del spawner; remapearlo en mvsim_node no le llega).

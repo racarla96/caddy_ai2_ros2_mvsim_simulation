@@ -48,9 +48,16 @@
     steering_joint_name: {{ steering }}
     traction_joint_name: {{ traction }}
     traction_wheel_radius: {{ wheel_radius }}
-    max_steering_angle: {{ max_steer_angle }}
+    max_steering_angle: {{ max_steering_angle }}   # el del coche (config/mvsim_vehicle.yaml)
     max_velocity: {{ max_velocity }}
     reference_timeout: 0.5     # como en el coche; con reference:=twist manda el del bicycle_steering_controller
+    # Odometria: solo la publica con reference:=ackermann (con twist, la da bicycle_steering_controller)
+    wheelbase: {{ wheelbase }}
+    base_frame_id: base_footprint
+    odom_frame_id: odom
+    enable_odom_tf: true
+    twist_covariance_diagonal: [0.1, 0.001, 0.0, 0.0, 0.0, 0.1]
+    pose_covariance_diagonal:  [0.1, 0.1,   0.0, 0.0, 0.0, 0.1]
 
 /**/bicycle_steering_controller:
   ros__parameters:

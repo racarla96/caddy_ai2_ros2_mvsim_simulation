@@ -7,7 +7,7 @@ unificada con Gazebo: lee /caddy_ai2/ground_truth/odometry y publica TwistStampe
 Ruta: 1) vuelta completa a las calzadas (en sentido antihorario, pasando por debajo del puente) y
 2) subida por la colina interior hasta el tablero del puente (z = 4 m) y cruce por encima de la calzada
 norte. Las esquinas de las calzadas (4 m de ancho) son demasiado cerradas para el radio de giro del Caddy
-(~3,9 m): las toma con arcos de 6 m, saliendose un poco de la calzada.
+(~4,5 m): las toma con arcos de 6 m, saliendose un poco de la calzada.
 
     ros2 run caddy_ai2_ros2_mvsim_simulation drive_route.py          (o: python3 tools/drive_route.py)
     drive_route.py --route loop | bridge | all  --speed 2.5

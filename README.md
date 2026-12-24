@@ -93,7 +93,7 @@ El escenario (calzadas de 4 m con baches, colina interior de 4 m, tablero del pu
 toma **tal cual** de `mvsim_tutorial/demo_road_circuit1.world.xml` de la instalación de MVSim (no se copia);
 solo se sustituye su vehículo por el Caddy con sus sensores. `tools/drive_route.py` usa solo la interfaz
 unificada (`ground_truth/odometry` y `bicycle_steering_controller/reference`). Las esquinas de las calzadas son
-más cerradas que el radio de giro del Caddy (~3,9 m): toma arcos de 6 m y se sale un poco de la calzada. Las
+más cerradas que el radio de giro del Caddy (~4,5 m): toma arcos de 6 m y se sale un poco de la calzada. Las
 barandillas del puente están desactivadas en el propio demo ("TODO: fix collisions at different heights").
 
 ## Control con ros2_control: la pila real del Caddy sobre MVSim
@@ -122,9 +122,9 @@ ros2 topic pub -r 10 /caddy_ai2/steering_velocity_controller/reference ackermann
     "{drive: {steering_angle: 0.2, speed: 1.0}}"
 ```
 
-Con `reference:=ackermann` no hay `bicycle_steering_controller`, así que `bicycle_steering_controller/odometry` y el TF
-`odom -> base_footprint` salen de la **verdad de terreno** (odometría perfecta; en el coche, en ese modo, no hay odometría).
-El límite de dirección es `max_steer_angle` de `robot_params.yaml` (0,4 rad); en el coche, 0,35.
+La odometría sale siempre en `bicycle_steering_controller/odometry` y su TF en `/tf`; con `reference:=ackermann` la calcula
+`steering_velocity_controller` con el ángulo y la velocidad medidos, como en el coche.
+La dirección se limita a 0,35 rad, como en el coche (`max_steering_angle` de `config/mvsim_vehicle.yaml`): radio mínimo 4,5 m.
 
 ```bash
 ros2 launch caddy_ai2_ros2_mvsim_simulation sim_mvsim.launch.py world:=road_circuit control:=ros2_control
@@ -204,7 +204,7 @@ el paso bajo el puente y el cruce del tablero a 4 m. Cómo está montado y qué 
   bucle de "obstáculo cerca, retroceder, colisión inminente". El parking tiene el mismo valor por defecto.
 - `tools/nav_goals.py` inicializa AMCL con la pose real (verdad de terreno), no con la de arranque: si el Caddy ya no
   está en el origen, un `/initialpose` en (0, 0) lo pierde.
-- Limitación conocida: A* no respeta el radio mínimo de giro del Caddy (~3,9 m) y las esquinas de las calzadas son de
+- Limitación conocida: A* no respeta el radio mínimo de giro del Caddy (~4,5 m) y las esquinas de las calzadas son de
   4 m; Pure Pursuit las toma con arcos que se salen un poco de la calzada.
 
 ### El mismo circuito en Gazebo

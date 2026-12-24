@@ -1,7 +1,11 @@
 # Parametros del vehiculo en MVSim que NO estan en robot_params.yaml (el resto: distancia entre ejes, via, radio de rueda,
 # direccion maxima, masas y caja de colision, salen de caddy_ai2_ros2_description/bringup/config/robot_params.yaml).
 #
-# Solo se usan con control:=ros2_control. TODOS PROVISIONALES: hay que ajustarlos con el vehiculo real.
+# Angulo de direccion maximo que se manda (rad, equivalente de bicicleta): el del coche real (steering_command_limit del driver
+# de direccion y max_steering_angle de car_controllers.yaml). max_steer_angle de robot_params.yaml (0,4) es el del modelo.
+max_steering_angle: 0.35
+
+# El resto solo se usa con control:=ros2_control. TODOS PROVISIONALES: hay que ajustarlos con el vehiculo real.
 
 ros2_control:
   # PID de velocidad de cada rueda motriz (MVSim lo calcula internamente: el comando es una velocidad en rad/s y el
