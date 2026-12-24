@@ -1,15 +1,23 @@
 # Controladores ros2_control del Caddy AI2 para MVSim (control:=ros2_control). Se renderiza al lanzar.
 #
-# Es la MISMA cadena que usa la simulacion de Gazebo (caddy_ai2_ros2_gazebo_simulation/bringup/config/
-# controllers_simulation.yaml.j2) y el vehiculo real:
+# Es la cadena del vehiculo real (caddy_ai2_ros2_robot_lowlevel/config/car_controllers.yaml) mas los adaptadores, que
+# hacen el reparto entre ruedas que en el coche hace la mecanica:
 #
-#   /caddy_ai2/bicycle_steering_controller/reference (TwistStamped)
-#     -> bicycle_steering_controller            (odometria y TF odom -> base_footprint)
-#          -> bicycle_to_ackermann_traction_adapter  -> rear_{right,left}_wheel_joint        (velocidad)
-#          -> bicycle_to_ackermann_steering_adapter  -> front_{right,left}_wheel_steer_joint (posicion)
+#   reference:=twist      /caddy_ai2/bicycle_steering_controller/reference (TwistStamped)
+#                           -> bicycle_steering_controller  (odometria y TF odom -> base_footprint)
+#                                -> steering_velocity_controller
+#   reference:=ackermann  /caddy_ai2/steering_velocity_controller/reference (AckermannDriveStamped: angulo y velocidad)
+#                           -> steering_velocity_controller
+#
+#   steering_velocity_controller
+#     -> bicycle_to_ackermann_traction_adapter  -> rear_{right,left}_wheel_joint        (velocidad)
+#     -> bicycle_to_ackermann_steering_adapter  -> front_{right,left}_wheel_steer_joint (posicion)
 #
 # Los nombres de junta deben coincidir con los atributos joint_name / steering_joint_name de las ruedas de
 # mvsim/caddy_ai2.vehicle.xml.j2 (que son los de la URDF real). La geometria sale de robot_params.yaml, igual que el XML.
+{%- set steering = 'bicycle_to_ackermann_steering_adapter/center_steering_joint' if steering_mode == 'ackermann'
+                   else 'steering_joint' %}  {# steering_joint: junta virtual de MVSim, sin adaptador de direccion #}
+{%- set traction = 'bicycle_to_ackermann_traction_adapter/center_traction_joint' %}
 # "/**/" aplica los parametros en cualquier namespace (aqui /caddy_ai2). update_rate: debe dividir la frecuencia de simulacion
 # (MVSim usa 200 Hz: paso de 5 ms) y los adaptadores no pueden ir mas rapido que el gestor.
 /**/controller_manager:
@@ -24,6 +32,8 @@
 {%- endif %}
     bicycle_to_ackermann_traction_adapter:
       type: bicycle_to_ackermann_traction_adapter/BicycleToAckermannTractionAdapter
+    steering_velocity_controller:
+      type: steering_velocity_controller/SteeringVelocityController
     bicycle_steering_controller:
       type: bicycle_steering_controller/BicycleSteeringController
 
@@ -31,20 +41,28 @@
   ros__parameters:
     use_sim_time: true
 
+# Referencia: angulo de direccion (rad) + velocidad lineal (m/s)
+/**/steering_velocity_controller:
+  ros__parameters:
+    use_sim_time: true
+    steering_joint_name: {{ steering }}
+    traction_joint_name: {{ traction }}
+    traction_wheel_radius: {{ wheel_radius }}
+    max_steering_angle: {{ max_steer_angle }}
+    max_velocity: {{ max_velocity }}
+    reference_timeout: 0.5     # como en el coche; con reference:=twist manda el del bicycle_steering_controller
+
 /**/bicycle_steering_controller:
   ros__parameters:
     use_sim_time: true
     wheelbase: {{ wheelbase }}
     traction_wheel_radius: {{ wheel_radius }}
     reference_timeout: 2.0
-    traction_joints_names:
-      - bicycle_to_ackermann_traction_adapter/center_traction_joint
-    steering_joints_names:
-{%- if steering_mode == 'ackermann' %}
-      - bicycle_to_ackermann_steering_adapter/center_steering_joint
-{%- else %}
-      - steering_joint          # junta virtual de MVSim (steering_mode=bicycle): el angulo equivalente, sin adaptador de direccion
-{%- endif %}
+    traction_joints_names: [steering_velocity_controller/wheel]
+    steering_joints_names: [steering_velocity_controller/steering]
+    # Odometria con la medida, no con lo mandado
+    traction_joints_state_names: [{{ traction }}]
+    steering_joints_state_names: [{{ steering }}]
     open_loop: false
     velocity_rolling_window_size: 10
     base_frame_id: base_footprint

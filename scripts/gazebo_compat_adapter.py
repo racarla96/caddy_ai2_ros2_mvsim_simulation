@@ -20,10 +20,13 @@ Este nodo hace solo lo que los remapeos no pueden, y solo con mensajes pequenos:
 
 Con control:=ros2_control (MVSim con la rama de ros2_control para Ackermann) los puntos 2 y 3 los hace la pila real del Caddy
 (bicycle_steering_controller + adaptadores) y este nodo solo publica los alias de frame (republish_odom y convert_cmd a false).
+Con reference:=ackermann no esta bicycle_steering_controller y MVSim tampoco publica odom: el punto 2 se hace con la verdad
+de terreno (odom_topic), o sea, una odometria PERFECTA que el coche real no tiene.
 
 Parametros:
   frame_aliases: lista de "padre->hijo" (enlace URDF -> frame de MVSim), la genera el launch.
   republish_odom, convert_cmd: ver arriba (por defecto True).
+  odom_topic: origen de la odometria republicada (por defecto, odom).
   namespace, prefix.
 """
 import rclpy
@@ -46,6 +49,7 @@ class GazeboCompatAdapter(Node):
         self.declare_parameter('prefix', '')
         self.declare_parameter('frame_aliases', [''])
         self.declare_parameter('republish_odom', True)
+        self.declare_parameter('odom_topic', 'odom')
         self.declare_parameter('convert_cmd', True)
         ns = self.get_parameter('namespace').value
         self.prefix = self.get_parameter('prefix').value
@@ -60,7 +64,7 @@ class GazeboCompatAdapter(Node):
         if self.republish_odom:
             self.pub_odom = self.create_publisher(Odometry, self.ns + 'bicycle_steering_controller/odometry', OUT_QOS)
             self.pub_tf = self.create_publisher(TFMessage, '/tf', 100)
-            self.create_subscription(Odometry, self.ns + 'odom', self._on_odom, SENSOR_QOS_IN)
+            self.create_subscription(Odometry, self.ns + self.get_parameter('odom_topic').value, self._on_odom, SENSOR_QOS_IN)
         if self.convert_cmd:
             self.pub_cmd = self.create_publisher(Twist, self.ns + 'cmd_vel', 10)
             self.create_subscription(TwistStamped, self.ns + 'bicycle_steering_controller/reference',

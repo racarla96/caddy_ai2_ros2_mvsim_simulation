@@ -99,14 +99,32 @@ barandillas del puente están desactivadas en el propio demo ("TODO: fix collisi
 ## Control con ros2_control: la pila real del Caddy sobre MVSim
 
 Con `control:=ros2_control` el vehículo no usa el controlador `cmd_vel` de MVSim: corre **la misma cadena de ros2_control que
-el vehículo real y que Gazebo**, sin cambios:
+el vehículo real** (los adaptadores hacen el reparto entre ruedas que en el coche hace la mecánica):
 
 ```
-/caddy_ai2/bicycle_steering_controller/reference (TwistStamped)
-  -> bicycle_steering_controller                    odometría y TF odom -> base_footprint
-       -> bicycle_to_ackermann_traction_adapter     -> rear_{right,left}_wheel_joint         (velocidad)
-       -> bicycle_to_ackermann_steering_adapter     -> front_{right,left}_wheel_steer_joint  (posición)
+reference:=twist (defecto)   /caddy_ai2/bicycle_steering_controller/reference (TwistStamped)
+                               -> bicycle_steering_controller       odometría y TF odom -> base_footprint
+                                    -> steering_velocity_controller
+reference:=ackermann         /caddy_ai2/steering_velocity_controller/reference (AckermannDriveStamped)
+                               -> steering_velocity_controller      ángulo (rad) + velocidad (m/s)
+
+steering_velocity_controller
+  -> bicycle_to_ackermann_traction_adapter     -> rear_{right,left}_wheel_joint         (velocidad)
+  -> bicycle_to_ackermann_steering_adapter     -> front_{right,left}_wheel_steer_joint  (posición)
 ```
+
+`caddy_ai2_ros2_steering_velocity_controller` está en el repo `caddy_ai2_ros2_robot_lowlevel` (`src/`): tiene que estar también en
+este workspace.
+
+```bash
+ros2 launch caddy_ai2_ros2_mvsim_simulation sim_mvsim.launch.py control:=ros2_control reference:=ackermann
+ros2 topic pub -r 10 /caddy_ai2/steering_velocity_controller/reference ackermann_msgs/msg/AckermannDriveStamped \
+    "{drive: {steering_angle: 0.2, speed: 1.0}}"
+```
+
+Con `reference:=ackermann` no hay `bicycle_steering_controller`, así que `bicycle_steering_controller/odometry` y el TF
+`odom -> base_footprint` salen de la **verdad de terreno** (odometría perfecta; en el coche, en ese modo, no hay odometría).
+El límite de dirección es `max_steer_angle` de `robot_params.yaml` (0,4 rad); en el coche, 0,35.
 
 ```bash
 ros2 launch caddy_ai2_ros2_mvsim_simulation sim_mvsim.launch.py world:=road_circuit control:=ros2_control
@@ -115,7 +133,8 @@ python3 tools/validate_ros2_control.py --ns /caddy_ai2 ...        # ver la cabec
 ```
 
 **Necesita MVSim con el PR [MRPT/mvsim#169](https://github.com/MRPT/mvsim/pull/169)** (ros2_control para Ackermann; nació del issue
-MRPT/mvsim#167 y aún no está en un tag): ni MVSim 1.5.0 (`apt`) ni la 2.0.0 lo traen (la 2.0.0 solo para diferenciales). Compila con
+MRPT/mvsim#167): ni MVSim 1.5.0 ni la 2.0.0 lo traen (la 2.0.0 solo para diferenciales); el paquete `ros-jazzy-mvsim`
+2.3.2 sí (probado el 2026-12-24 con `controller_manager` 4.50). Desde el PR compila con
 MRPT 3.3.1 (el de `apt`) y `controller_manager` 4.48 en Jazzy:
 
 ```bash

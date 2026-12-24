@@ -13,3 +13,6 @@ ros2_control:
     max_torque: 300.0          # N*m por rueda trasera
   # Velocidad maxima de giro de las ruedas directrices (grados/s). 0 = instantanea. La real depende del actuador.
   max_steer_rate_deg: 60.0
+  # Limite de steering_velocity_controller (m/s): el fondo de escala del Curtis. En el coche se limita mas
+  # (max_velocity_mps de car.launch.py, 1,0 por defecto).
+  max_velocity: 7.0

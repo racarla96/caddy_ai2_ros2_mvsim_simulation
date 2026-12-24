@@ -191,6 +191,13 @@ def _launch_setup(context, *args, **kwargs):
     steering_mode = LaunchConfiguration('steering_mode').perform(context).strip()
     if steering_mode not in ('ackermann', 'bicycle'):
         raise RuntimeError("steering_mode debe ser 'ackermann' o 'bicycle', no '%s'" % steering_mode)
+    reference = LaunchConfiguration('reference').perform(context).strip()
+    if reference not in ('twist', 'ackermann'):
+        raise RuntimeError("reference debe ser 'twist' o 'ackermann', no '%s'" % reference)
+    if reference == 'ackermann' and control != 'ros2_control':
+        raise RuntimeError("reference:=ackermann necesita control:=ros2_control")
+    # La odometria y su TF los da bicycle_steering_controller; si no esta en la cadena, los republica el adaptador
+    controller_odom = control == 'ros2_control' and reference == 'twist'
     out_dir = tempfile.mkdtemp(prefix='caddy_ai2_mvsim_')
     ctrl_yaml = os.path.join(out_dir, 'ros2_control_controllers.yaml')
 
@@ -219,7 +226,8 @@ def _launch_setup(context, *args, **kwargs):
         cenv = Environment(loader=FileSystemLoader(os.path.join(pkg, 'config')), undefined=StrictUndefined,
                            keep_trailing_newline=True)
         with open(ctrl_yaml, 'w') as f:
-            f.write(cenv.get_template('ros2_control_controllers.yaml.j2').render(steering_mode=steering_mode, **rp))
+            f.write(cenv.get_template('ros2_control_controllers.yaml.j2').render(
+                steering_mode=steering_mode, max_velocity=veh['max_velocity'], **rp))
     sensors = _sensors(rp, cfg)
 
     world = dict(
@@ -282,8 +290,11 @@ def _launch_setup(context, *args, **kwargs):
             Node(package='caddy_ai2_ros2_mvsim_simulation', executable='gazebo_compat_adapter.py',
                  name='gazebo_compat_adapter', output='screen',
                  parameters=[{'namespace': NS, 'prefix': '', 'frame_aliases': aliases,
-                              # con ros2_control, la odometria, su TF y el mando son los del propio controlador
-                              'republish_odom': control != 'ros2_control',
+                              # con ros2_control, el mando (y con reference:=twist la odometria y su TF) son los del
+                              # propio controlador
+                              'republish_odom': not controller_odom,
+                              # MVSim no publica odom con ros2_control: con reference:=ackermann, la verdad de terreno
+                              'odom_topic': 'odom' if control != 'ros2_control' else 'ground_truth/odometry',
                               'convert_cmd': control != 'ros2_control'}]),
         ]
 
@@ -299,20 +310,18 @@ def _launch_setup(context, *args, **kwargs):
         s_jsb = spawner('joint_state_broadcaster')
         s_st = spawner('bicycle_to_ackermann_steering_adapter')
         s_tr = spawner('bicycle_to_ackermann_traction_adapter')
+        s_sv = spawner('steering_velocity_controller')
         # El TF de odometria (odom -> base_footprint) del bicycle_steering_controller va a /tf, como en Gazebo (alli lo hace
         # el plugin de ros2_control). Los controladores lo publican en ~/tf_odometry: el remapeo se le da al controlador
         # (en Jazzy, --controller-ros-args del spawner; remapearlo en mvsim_node no le llega).
         s_bi = spawner('bicycle_steering_controller',
                        ros_args='-r /%s/bicycle_steering_controller/tf_odometry:=/tf' % NS)
-        if steering_mode == 'ackermann':
-            actions += [s_jsb,
-                        RegisterEventHandler(OnProcessExit(target_action=s_jsb, on_exit=[s_st])),
-                        RegisterEventHandler(OnProcessExit(target_action=s_st, on_exit=[s_tr])),
-                        RegisterEventHandler(OnProcessExit(target_action=s_tr, on_exit=[s_bi]))]
-        else:   # bicycle: MVSim reparte el angulo a las dos ruedas, no hace falta el adaptador de direccion
-            actions += [s_jsb,
-                        RegisterEventHandler(OnProcessExit(target_action=s_jsb, on_exit=[s_tr])),
-                        RegisterEventHandler(OnProcessExit(target_action=s_tr, on_exit=[s_bi]))]
+        # steering_mode bicycle: MVSim reparte el angulo a las dos ruedas, no hace falta el adaptador de direccion
+        chain = ([s_jsb] + ([s_st] if steering_mode == 'ackermann' else []) + [s_tr, s_sv]
+                 + ([s_bi] if reference == 'twist' else []))
+        actions.append(chain[0])
+        actions += [RegisterEventHandler(OnProcessExit(target_action=prev, on_exit=[nxt]))
+                    for prev, nxt in zip(chain, chain[1:])]
 
     actions.append(Node(
         package='mvsim', executable='mvsim_node', name='mvsim', output='screen',
@@ -359,6 +368,8 @@ def generate_launch_description():
         arg('video_cam_azimuth', '-150', 'Acimut de la camara respecto al rumbo del Caddy (grados)'),
         arg('video_cam_elevation', '22', 'Elevacion de la camara (grados)'),
         arg('video_fov', '60', 'Campo de vision de la camara del video (grados)'),
+        arg('reference', 'twist', "Solo con control:=ros2_control. 'twist' (v, w en bicycle_steering_controller/reference) o "
+                                  "'ackermann' (angulo y v en steering_velocity_controller/reference)"),
         arg('gazebo_compat', 'True', 'Misma interfaz que Gazebo: nombres de topics (remapeos), TF (URDF + '
                                       'alias), profundidad 32FC1, mando y odometria. Con False, MVSim crudo'),
         arg('chassis_visual', 'True', 'Dibuja la carroceria 3D del Caddy (puede tapar la vista del Helios)'),
