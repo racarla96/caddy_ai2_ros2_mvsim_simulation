@@ -6,6 +6,7 @@
 #   reference:=twist      /caddy_ai2/bicycle_steering_controller/reference (TwistStamped)
 #                           -> bicycle_steering_controller  (odometria y TF odom -> base_footprint)
 #                                -> steering_velocity_controller
+#                         y a la vez /caddy_ai2/steering_velocity_controller/reference (mando): tiene prioridad
 #   reference:=ackermann  /caddy_ai2/steering_velocity_controller/reference (AckermannDriveStamped: angulo y velocidad)
 #                           -> steering_velocity_controller
 #
@@ -50,7 +51,12 @@
     traction_wheel_radius: {{ wheel_radius }}
     max_steering_angle: {{ max_steering_angle }}   # el del coche (config/mvsim_vehicle.yaml)
     max_velocity: {{ max_velocity }}
-    reference_timeout: 0.5     # como en el coche; con reference:=twist manda el del bicycle_steering_controller
+    reference_timeout: 0.5     # como en el coche; con reference:=twist, devuelve el control al bicycle_steering_controller
+    # Exigir un mando conectado (caddy_ai2_ros2_teleop_joy). En el coche es true por defecto
+    require_joystick: {{ require_joystick | lower }}
+    joystick_alive_topic: /teleop_joy/alive
+    joystick_timeout: 0.5
+    resume_at_zero: true
     # Odometria: solo la publica con reference:=ackermann (con twist, la da bicycle_steering_controller)
     wheelbase: {{ wheelbase }}
     base_frame_id: base_footprint

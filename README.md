@@ -121,6 +121,14 @@ ros2 topic pub -r 10 /caddy_ai2/steering_velocity_controller/reference ackermann
     "{drive: {steering_angle: 0.2, speed: 1.0}}"
 ```
 
+Con `reference:=twist` el topic de `steering_velocity_controller` también se atiende y tiene prioridad (es el del mando).
+Con `require_joystick:=True` el coche no se mueve sin un mando conectado, como en el coche real (en el simulador está
+desactivado por defecto). Mando en el simulador:
+
+```bash
+ros2 launch caddy_ai2_ros2_teleop_joy joy_teleop.launch.py reference_topic:=/caddy_ai2/steering_velocity_controller/reference
+```
+
 La odometría sale siempre en `bicycle_steering_controller/odometry` y su TF en `/tf`; con `reference:=ackermann` la calcula
 `steering_velocity_controller` con el ángulo y la velocidad medidos, como en el coche.
 La dirección se limita a 0,35 rad, como en el coche (`max_steering_angle` de `config/mvsim_vehicle.yaml`): radio mínimo 4,5 m.
