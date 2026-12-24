@@ -122,7 +122,7 @@ ros2 topic pub -r 10 /caddy_ai2/steering_velocity_controller/reference ackermann
 ```
 
 Con `reference:=twist` el topic de `steering_velocity_controller` también se atiende y tiene prioridad (es el del mando).
-Con `require_joystick:=True` el coche no se mueve sin un mando conectado, como en el coche real (en el simulador está
+Con `require_joystick:=True` solo se sigue al `bicycle_steering_controller` con un mando conectado, como en el coche real (en el simulador está
 desactivado por defecto). Mando en el simulador:
 
 ```bash

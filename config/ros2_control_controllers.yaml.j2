@@ -52,7 +52,7 @@
     max_steering_angle: {{ max_steering_angle }}   # el del coche (config/mvsim_vehicle.yaml)
     max_velocity: {{ max_velocity }}
     reference_timeout: 0.5     # como en el coche; con reference:=twist, devuelve el control al bicycle_steering_controller
-    # Exigir un mando conectado (caddy_ai2_ros2_teleop_joy). En el coche es true por defecto
+    # Seguir al bicycle solo con un mando conectado (caddy_ai2_ros2_teleop_joy). En el coche es true por defecto
     require_joystick: {{ require_joystick | lower }}
     joystick_alive_topic: /teleop_joy/alive
     joystick_timeout: 0.5

@@ -372,7 +372,7 @@ def generate_launch_description():
         arg('video_fov', '60', 'Campo de vision de la camara del video (grados)'),
         arg('reference', 'twist', "Solo con control:=ros2_control. 'twist' (v, w en bicycle_steering_controller/reference) o "
                                   "'ackermann' (angulo y v en steering_velocity_controller/reference)"),
-        arg('require_joystick', 'False', "Solo con control:=ros2_control. Exigir un mando conectado (/teleop_joy/alive) para moverse, "
+        arg('require_joystick', 'False', "Solo con control:=ros2_control. Seguir al bicycle solo con un mando conectado (/teleop_joy/alive), "
                                          "como en el coche"),
         arg('gazebo_compat', 'True', 'Misma interfaz que Gazebo: nombres de topics (remapeos), TF (URDF + '
                                       'alias), profundidad 32FC1, mando y odometria. Con False, MVSim crudo'),
