@@ -113,8 +113,7 @@ steering_velocity_controller
   -> bicycle_to_ackermann_steering_adapter     -> front_{right,left}_wheel_steer_joint  (posición)
 ```
 
-`caddy_ai2_ros2_steering_velocity_controller` está en el repo `caddy_ai2_ros2_robot_lowlevel` (`src/`): tiene que estar también en
-este workspace.
+`caddy_ai2_ros2_steering_velocity_controller` tiene su propio repo y es submódulo de `caddy_ai2_ros2_sim`.
 
 ```bash
 ros2 launch caddy_ai2_ros2_mvsim_simulation sim_mvsim.launch.py control:=ros2_control reference:=ackermann
@@ -134,7 +133,7 @@ python3 tools/validate_ros2_control.py --ns /caddy_ai2 ...        # ver la cabec
 
 **Necesita MVSim con el PR [MRPT/mvsim#169](https://github.com/MRPT/mvsim/pull/169)** (ros2_control para Ackermann; nació del issue
 MRPT/mvsim#167): ni MVSim 1.5.0 ni la 2.0.0 lo traen (la 2.0.0 solo para diferenciales); el paquete `ros-jazzy-mvsim`
-2.3.2 sí (probado el 2026-12-24 con `controller_manager` 4.50). Desde el PR compila con
+2.3.2 y la rama `develop` sí (probadas el 2026-12-24 con `controller_manager` 4.50; `develop` trae además los vehículos Mecanum, #222). Desde el PR compila con
 MRPT 3.3.1 (el de `apt`) y `controller_manager` 4.48 en Jazzy:
 
 ```bash
@@ -261,7 +260,7 @@ atascan el chasis al arrancar.
 
 ## Instalación
 
-MVSim **2.0** aún no está en `apt` (ahí hay la 1.5.0): se incluye como submódulo en `caddy_ai2_ros2_sim`
-(`src/mvsim`, etiqueta `2.0.0`) y se compila con colcon. Necesita `ros-jazzy-mrpt-imgui`,
+MVSim se incluye como submódulo en `caddy_ai2_ros2_sim`
+(`src/mvsim`, rama `develop`) y se compila con colcon. Necesita `ros-jazzy-mrpt-imgui`,
 `ros-jazzy-mrpt-imgui-vendor` y el resto de dependencias de `ros-jazzy-mvsim` (basta instalar este último:
 `sudo apt install ros-jazzy-mvsim ros-jazzy-mrpt-imgui ros-jazzy-mrpt-imgui-vendor`).
